@@ -1,0 +1,730 @@
+\documentclass[aspectratio=169, 10pt]{beamer}
+
+%% ─── Tema ────────────────────────────────────────────────────────────────────
+\usetheme{Madrid}
+\usecolortheme{seahorse}   % fondo azul grisáceo elegante
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{bibliography item}[text]
+
+%% Ajuste de colores para que quede más nítido
+\definecolor{navyblue}{RGB}{28, 62, 124}
+\definecolor{iceblue}{RGB}{210, 228, 255}
+\definecolor{accentblue}{RGB}{58, 134, 255}
+\definecolor{darkgray}{RGB}{60, 60, 80}
+\definecolor{greendemo}{RGB}{30, 120, 60}
+
+\setbeamercolor{palette primary}{bg=navyblue, fg=white}
+\setbeamercolor{palette secondary}{bg=navyblue!80, fg=white}
+\setbeamercolor{palette tertiary}{bg=navyblue!60, fg=white}
+\setbeamercolor{palette quaternary}{bg=navyblue, fg=white}
+\setbeamercolor{frametitle}{bg=navyblue, fg=white}
+\setbeamercolor{title}{bg=navyblue, fg=white}
+\setbeamercolor{block title}{bg=navyblue, fg=white}
+\setbeamercolor{block body}{bg=iceblue!50}
+\setbeamercolor{block title alerted}{bg=red!70!black, fg=white}
+\setbeamercolor{block body alerted}{bg=red!8}
+\setbeamercolor{block title example}{bg=greendemo!80!black, fg=white}
+\setbeamercolor{block body example}{bg=greendemo!8}
+\setbeamercolor{itemize item}{fg=navyblue}
+\setbeamercolor{itemize subitem}{fg=accentblue}
+
+%% ─── Paquetes ────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\usepackage{natbib}
+\usepackage{appendixnumberbeamer}
+
+%% ─── Comandos matemáticos ────────────────────────────────────────────────────
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calX}{\mathcal{X}}
+\newcommand{\inner}[2]{\langle #1,\, #2 \rangle}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+\newcommand{\spann}{\operatorname{span}}
+\newcommand{\trace}{\operatorname{tr}}
+
+%% ─── Listings (código Python) ────────────────────────────────────────────────
+\lstset{
+  language=Python,
+  basicstyle=\tiny\ttfamily,
+  keywordstyle=\color{accentblue}\bfseries,
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{greendemo},
+  backgroundcolor=\color{black!5},
+  frame=single, framerule=0.4pt,
+  breaklines=true, showstringspaces=false,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=4pt
+}
+
+%% ─── Info de la presentación ─────────────────────────────────────────────────
+\title[Kernel PCA]{Kernel PCA:\\ Análisis de Componentes Principales No Lineal}
+\subtitle{Proyecto Final --- Machine Learning}
+\author{Edisson Alonso Pérez Sotelo}
+\institute[IMCA]{Instituto de matemáticas y ciencias afines}
+\date{25 de abril de 2026}
+
+\uselanguage{spanish}
+\languagepath{spanish}
+\deftranslation[to=spanish]{Theorem}{Teorema}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+%% ── Portada ──────────────────────────────────────────────────────────────────
+\begin{frame}
+  \titlepage
+  \begin{center}
+    \small\textit{Referencia principal:}
+    \citet{scholkopf1998nonlinear} ---
+    \textit{Neural Computation}, 10(5), 1299--1319
+  \end{center}
+\end{frame}
+
+%% ── Agenda ───────────────────────────────────────────────────────────────────
+\begin{frame}{Agenda}
+  \tableofcontents
+\end{frame}
+
+%% =============================================================================
+\section{Planteamiento del Problema}
+%% =============================================================================
+
+\begin{frame}{Motivación: la limitación de PCA clásico}
+
+\small 	
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{PCA clásico}
+        Dado $\{x_i\}_{i=1}^n \subset \R^d$ centrado, busca la dirección
+        de \textbf{máxima varianza lineal}:
+        \[
+          \max_{\norm{v}=1} \; v^\top C v,
+          \quad
+          C = \tfrac{1}{n}\textstyle\sum_i x_i x_i^\top.
+        \]
+      \end{block}
+      \vspace{0.3em}
+      \begin{alertblock}{Limitación fundamental}
+        Solo captura variabilidad \textbf{lineal}.\\
+        Falla en variedades no lineales:\\
+        círculos concéntricos, medias lunas, Swiss Roll\ldots
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{exampleblock}{Solución: Kernel PCA \citep{scholkopf1998nonlinear}}
+        Mapear implícitamente $\phi: \calX \to \calH$ a un espacio de
+        Hilbert de dimensión mayor (posiblemente $\infty$) y aplicar PCA
+        \textit{allí}:
+        \[
+          k(x,x') = \inner{\phi(x)}{\phi(x')}_{\calH}.
+        \]
+        \textbf{Truco del kernel:} $\phi$ nunca se calcula explícitamente.
+      \end{exampleblock}
+      \vspace{0.3em}
+      \textbf{¿Por qué elegirlo?}
+      \begin{itemize}
+        \item Álgebra lineal y análisis funcional
+        \item Aplicaciones y resultados visualmente interpretables
+        \item Mezcla teoría vista en clase
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Posición dentro del Machine Learning}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Métodos de kernel}
+        Aprovechan el RKHS para definir similaridades no lineales
+        \citep{scholkopf2002learning}.\\[0.4em]
+        Familia: Kernel SVM, Kernel Ridge Regression, Gaussian Processes.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Reducción de dimensión}
+        Junto con Isomap, LLE y t-SNE, forma la familia de métodos de
+        aprendizaje de variedades \citep{hastie2009elements}.\\[0.4em]
+        Isomap, Laplacian Eigenmaps y LLE pueden verse como casos
+        especiales bajo kernels apropiados \citep{bishop2006pattern}.
+      \end{block}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.8em}
+  \begin{center}
+    \begin{tikzpicture}[scale=0.85, every node/.style={font=\small}]
+      \node[draw=navyblue, fill=iceblue, rounded corners, minimum width=2.8cm, minimum height=0.7cm] at (0,0) {Kernel PCA};
+      \node[draw=darkgray, rounded corners, minimum width=2.6cm, minimum height=0.6cm] at (-4.3,0) {Métodos de kernel};
+      \node[draw=darkgray, rounded corners, minimum width=2.6cm, minimum height=0.6cm] at (4.3,0) {Reducción de dim.};
+      \draw[->, thick, navyblue] (-2.6,0) -- (-1.5,0);
+      \draw[->, thick, navyblue] (2.6,0) -- (1.5,0);
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+%% =============================================================================
+\section{Revisión de Literatura}
+%% =============================================================================
+
+\begin{frame}{Revisión de Literatura}
+  \small
+  \begin{description}[leftmargin=0em, style=nextline]
+    \item[\citet{scholkopf1998nonlinear} (1998)]
+      \textit{Nonlinear component analysis as a kernel eigenvalue problem.}\\
+      \textbf{Paper fundacional.} Introduce Kernel PCA y demuestra que el
+      problema en $\calH$ se reduce a la eigendescomposición de la matriz de Gram.
+
+    \item[\citet{scholkopf2002learning} (2002)]
+      \textit{Learning with Kernels.}\\
+      Marco teórico completo del RKHS, el Teorema de Mercer y los métodos kernel.
+
+    \item[\citet{bishop2006pattern} (2006)]
+      \textit{Pattern Recognition and Machine Learning.}\\
+      Ubica Kernel PCA dentro de los métodos espectrales junto a Isomap y LLE.
+
+    \item[\citet{hastie2009elements} (2009)]
+      \textit{The Elements of Statistical Learning.}\\
+      Perspectiva estadística; conexión con métodos de aprendizaje de variedades.
+
+    \item[\citet{williams2001using} (2001)]
+      \textit{Using the Nyström method to speed up kernel machines.}\\
+      Aproximación $O(nm^2)$ para escalar Kernel PCA a $n$ grande.
+  \end{description}
+\end{frame}
+
+%% =============================================================================
+\section{Desarrollo Matemático}
+%% =============================================================================
+
+\section{Desarrollo Matemático}
+%% =============================================================================
+
+%% ── Frame 1: Kernel, operador integral y Teorema Espectral ───────────────────
+\begin{frame}{RKHS y Teorema de Mercer (I)}
+	
+	\small 
+	\begin{columns}[T]
+		\begin{column}{0.47\textwidth}
+			\begin{block}{Definición --- Kernel}
+				$k: \calX\times\calX\to\R$ es \textbf{kernel} si:
+				\begin{enumerate}[(i)]
+					\item \textit{Simétrico:} $k(x,x')=k(x',x)$
+					\item \textit{Semidefinido positivo:}
+					$\displaystyle\sum_{i,j} c_i c_j\, k(x_i,x_j) \geq 0$
+				\end{enumerate}
+			\end{block}
+			\vspace{0.4em}
+			\begin{block}{Operador integral asociado a $k$}
+				Definimos $T_k: L^2(\calX) \to L^2(\calX)$ por:
+				\[
+				(T_k f)(x) = \int_{\calX} k(x,x')\, f(x')\, dx'.
+				\]
+				Este operador es la pieza central de la demostración de Mercer:
+				sus eigenfunciones son las $e_j$ y sus eigenvalores los $\lambda_j$
+				de la expansión del kernel.
+			\end{block}
+		\end{column}
+		\begin{column}{0.50\textwidth}
+			\begin{theorem}[Espectral para operadores compactos autoadjuntos]
+				Sea $T:\calH\to\calH$ compacto, autoadjunto y semidefinido positivo.
+				Entonces:
+				\begin{enumerate}[(i)]
+					\item Sus eigenvalores $\{\lambda_j\}$ son reales, $\lambda_j\geq 0$,
+					y solo se acumulan en $0$.
+					\item Sus eigenvectores $\{e_j\}$ forman un sistema ortonormal
+					y son base de $\ker(T)^\perp$.
+					\item $T$ admite la representación espectral:
+					\[
+					Tf = \sum_j \lambda_j\, \inner{f}{e_j}_\calH\, e_j.
+					\]
+				\end{enumerate}
+			\end{theorem}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+%% ── Frame 2: Teorema de Mercer con esquema de prueba ─────────────────────────
+\begin{frame}{RKHS y Teorema de Mercer (II)}
+	
+	\small 
+	\begin{theorem}[Mercer, 1909]
+		Sea $k$ kernel continuo en $\calX\subset\R^d$ compacto.
+		Entonces $\exists$ espacio de Hilbert $\calH$ y mapeo $\phi:\calX\to\calH$ tal que:
+		\[
+		k(x,x') = \inner{\phi(x)}{\phi(x')}_\calH
+		= \sum_{j=1}^\infty \lambda_j\, e_j(x)\, e_j(x'),
+		\quad \lambda_j \geq 0.
+		\]
+	\end{theorem}
+	
+	\textbf{Esquema de prueba} (via $T_k$):
+	\begin{enumerate}[(1)]
+		\item \textbf{$T_k$ acotado.} $k$ continua en $\calX$ compacto $\Rightarrow$
+		$\sup|k|\leq M<\infty$. Por Cauchy-Schwarz, $\|T_k f\|^2 \leq M^2\|f\|^2|\calX|$.
+		
+		\item \textbf{$T_k$ compacto.} Su núcleo es Hilbert-Schmidt:
+		$\int_{\calX\times\calX} k(x,x')^2\,dx\,dx' < \infty$
+		(finito en compacto). Todo operador HS es compacto.
+		
+		\item \textbf{$T_k$ autoadjunto y SDP.}
+		La simetría $k(x,x')=k(x',x)$ implica $\inner{T_k f}{g} = \inner{f}{T_k g}$.
+		La SDP del kernel implica $\inner{T_k f}{f}\geq 0$.
+		
+		\item \textbf{Aplicar el Teorema Espectral.}
+		Se obtienen eigenfunciones ortonormales $\{e_j\}$ con $\lambda_j\geq 0$.
+		Se define:
+		\[
+		\phi(x) = \bigl(\sqrt{\lambda_j}\,e_j(x)\bigr)_{j\geq 1} \in \ell^2,
+		\qquad
+		\inner{\phi(x)}{\phi(x')}_{\ell^2}
+		= \sum_j \lambda_j e_j(x)e_j(x') = k(x,x'). \quad\blacksquare
+		\]
+	\end{enumerate}
+\end{frame}
+
+\begin{frame}{Kernels implementados}
+  \begin{center}
+  \renewcommand{\arraystretch}{1.4}
+  \begin{tabular}{llc}
+    \toprule
+    \textbf{Kernel} & \textbf{Fórmula} & \textbf{Parámetros} \\
+    \midrule
+    Lineal     & $k(x,x') = x^\top x'$ & --- \\
+    RBF        & $k(x,x') = \exp(-\gamma\|x-x'\|^2)$ & $\gamma>0$ \\
+    Polinomial & $k(x,x') = (x^\top x' + c)^p$ & $p\in\mathbb{N},\,c\geq0$ \\
+    Sigmoide   & $k(x,x') = \tanh(\gamma x^\top x' + c)$ & $\gamma,c$ \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+
+  \vspace{0.4em}
+  \begin{block}{Operador de covarianza en $\calH$}
+    Generalización del producto externo $x_i x_i^\top$ mediante el
+    \textbf{producto tensorial} $u\otimes v$ (actúa como $w\mapsto u\inner{v}{w}$):
+    \[
+      \widetilde{C} = \frac{1}{n}\sum_{i=1}^n \phi(x_i)\otimes\phi(x_i),
+      \qquad
+      \widetilde{C}\,V = \frac{1}{n}\sum_{i=1}^n \phi(x_i)\,\inner{\phi(x_i)}{V}_\calH.
+    \]
+    Buscamos $V\in\calH$ tal que $\widetilde{C}\,V = \lambda V$.
+  \end{block}
+\end{frame}
+
+%% ── DEMOSTRACION ─────────────────────────────────────────────────────────────
+\begin{frame}{Demostración: los eigenvectores viven en $\spann\{\phi(x_i)\}$}
+	
+\small 	
+  \begin{alertblock}{Proposición (Schölkopf et al., 1998)}
+    Todo eigenvector $V\in\calH$ con eigenvalor $\lambda>0$ pertenece a
+    $S = \spann\{\phi(x_1),\ldots,\phi(x_n)\}$.
+  \end{alertblock}
+
+  \textbf{Demostración.}
+  \begin{enumerate}
+    \item \textbf{Descomposición ortogonal.}
+      Sea $V = V_\parallel + V_\perp$ la descomposición respecto a $S$.
+      El lado derecho de $\widetilde{C}V = \lambda V$ es:
+      \[
+        \frac{1}{n}\sum_i \phi(x_i)\,\inner{\phi(x_i)}{V}_\calH
+        \;\in\; S.
+      \]
+
+    \item \textbf{Tomar componente en $S^\perp$.}
+      Proyectando $\perp S$ en ambos lados:
+      \[
+        \lambda V_\perp
+        = \left(\widetilde{C}V\right)_\perp
+        = \underbrace{\left(\tfrac{1}{n}\textstyle\sum_i \phi(x_i)(\cdots)\right)_\perp}_{=\,0
+          \text{ (el RHS}\in S\text{)}}
+        = 0.
+      \]
+
+    \item \textbf{Conclusión.}
+      Como $\lambda > 0$, se tiene $V_\perp = 0$, luego $V = V_\parallel \in S$.
+
+    \item \textbf{Soluciones extra.}
+      Las soluciones con $K\alpha=0$ dan $W = \sum_j\beta_j\phi(x_j)$
+      con $\inner{\phi(x_l)}{W}_\calH = (K\beta)_l = 0$, es decir
+      $W\in S\cap S^\perp = \{0\}$. No generan eigenvectores útiles.
+      \hfill$\blacksquare$
+  \end{enumerate}
+\end{frame}
+
+\begin{frame}{Reducción al eigenproblema de la Gram}
+  Sustituyendo $V = \sum_j \alpha_j\phi(x_j)$ y tomando $\inner{\phi(x_l)}{\cdot}$:
+  \[
+    \frac{1}{n}K^2\alpha = \lambda K\alpha.
+  \]
+
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Solución suficiente}
+        Si $K\alpha^{(k)} = \mu_k\,\alpha^{(k)}$ (con $\mu_k = n\lambda_k$),
+        entonces:
+        \[
+          \frac{1}{n}K^2\alpha = \frac{1}{n}K(\mu_k\alpha) = \lambda K\alpha.\;\checkmark
+        \]
+        Resolver el eigenproblema de $K$ es \textbf{suficiente}.
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Normalización en $\calH$}
+        \texttt{numpy.linalg.eigh} devuelve $\|\alpha^{(k)}\|_{\R^n}=1$, pero:
+        \[
+          \|V^{(k)}\|_\calH^2 = (\alpha^{(k)})^\top K\alpha^{(k)} = \mu_k.
+        \]
+        Corrección: $\;\hat\alpha^{(k)} = \alpha^{(k)}/\!\sqrt{\mu_k}$.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+  \begin{exampleblock}{Proyección final}
+    \[
+      \boxed{Y = \widetilde{K}\,\hat{A} \in \R^{n\times p}}
+    \]
+    donde $\hat{A} = [\hat\alpha^{(1)}\cdots\hat\alpha^{(p)}]$.
+    En código: \;\texttt{K\_centered @ alpha\_hat}.\\
+    Solo requiere evaluar $k(x_i,x)$. \textbf{$\phi$ nunca se calcula.}
+  \end{exampleblock}
+\end{frame}
+
+\begin{frame}{Centrado en el RKHS y Optimalidad}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \begin{block}{Centrado (Proposición)}
+        En general $\sum_i\phi(x_i)\neq 0$.
+        La matriz de Gram centrada es:
+        \[
+          \widetilde{K} = K - \mathbf{1}_n K - K\mathbf{1}_n + \mathbf{1}_n K\mathbf{1}_n,
+        \]
+        donde $\mathbf{1}_n = \frac{1}{n}\mathbf{1}\mathbf{1}^\top$.\\[0.3em]
+        \textit{Omitir este paso hace que los componentes capturen la
+        media en lugar de la varianza.}
+      \end{block}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{theorem}[Optimalidad de Kernel PCA]
+        Entre todas las proyecciones lineales $P:\calH\to\R^p$ de rango $p$,
+        Kernel PCA maximiza la varianza proyectada en $\calH$:
+        \[
+          \sum_{k=1}^p \mu_k
+          = \max_{\text{rango-}p}\;
+          \frac{1}{n}\sum_{i=1}^n \norm{P\tilde\phi(x_i)}^2.
+        \]
+        \textit{Prueba:} Teorema de Eckart-Young aplicado a $\widetilde{K}$.
+      \end{theorem}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}
+	
+  \vspace{0.5em}
+  \begin{block}{Complejidad computacional}
+    \centering
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabular}{lcc}
+      \toprule
+      & \textbf{PCA} & \textbf{Kernel PCA} \\
+      \midrule
+      Construir matriz & $O(nd^2)$ & $O(n^2d)$ \\
+      Eigendescomposición & $O(d^3)$ & $O(n^3)$ \\
+      \bottomrule
+    \end{tabular}
+  \end{block}
+\end{frame}
+
+%% =============================================================================
+\section{Implementación en Python}
+%% =============================================================================
+
+\begin{frame}[fragile]{Implementación en NumPy --- Clase \texttt{KernelPCA}}
+  \begin{columns}[T]
+    \begin{column}{0.50\textwidth}
+\begin{lstlisting}[title={\textbf{fit(X)} --- pasos 1-4}]
+def fit(self, X):
+    # 1. Matriz de Gram
+    K = self._compute_kernel(X)
+
+    # 2. Centrar en RKHS
+    K_c = self._center_kernel(K)
+
+    # 3. Eigendescomposicion
+    vals, vecs = np.linalg.eigh(K_c)
+    # ordenar desc, descartar lambda<=0
+    idx  = np.argsort(vals)[::-1]
+    mask = vals[idx] > 1e-10
+    vals = vals[idx][mask]
+    vecs = vecs[:, idx][:, mask]
+
+    # 4. Normalizar (||V||_H = 1)
+    self.lambdas_ = vals[:self.n_components]
+    self.alphas_  = (vecs[:, :self.n_components]
+                     / np.sqrt(self.lambdas_))
+\end{lstlisting}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+\begin{lstlisting}[title={\textbf{RBF} vectorizado}]
+def _compute_kernel(self, X, Y=None):
+    if Y is None: Y = X
+    if self.kernel == 'rbf':
+        # ||x-y||^2 sin bucles
+        sq = (
+          np.sum(X**2, axis=1, keepdims=True)
+          + np.sum(Y**2, axis=1)
+          - 2 * X @ Y.T
+        )
+        return np.exp(-self.gamma
+                      * np.maximum(sq, 0))
+\end{lstlisting}
+      \vspace{0.3em}
+      \begin{exampleblock}{Proyección}
+        \texttt{Y = K\_centered @ alpha\_hat}
+      \end{exampleblock}
+      \begin{block}{Verificación}
+        Correlación $>0.999$ con\\
+        \texttt{sklearn.KernelPCA}\\
+        en todos los datasets.
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% =============================================================================
+\section{Experimentos Numéricos}
+%% =============================================================================
+
+\begin{frame}{Metodología experimental}
+  \begin{itemize}
+    \item Se reduce a $p=2$ componentes y se grafica la proyección coloreada
+      por clase. Si las clases aparecen en \textbf{regiones diferenciadas},
+      el método capturó la estructura relevante.
+    \item El Experimento 4 cuantifica la separación con un clasificador
+      KNN ($k=5$), validación cruzada 5-fold.
+  \end{itemize}
+
+  \vspace{0.3em}
+  \begin{block}{Experimentos}
+    \begin{enumerate}
+      \item \textbf{Verificación:} correlación nuestra implementación vs.\ sklearn.
+      \item \textbf{Datos no lineales:} PCA vs.\ Kernel PCA en círculos y lunas.
+      \item \textbf{Breast Cancer Wisconsin:} dataset real con estructura lineal.
+      \item \textbf{Evaluación cuantitativa:} accuracy KNN en función de $p$.
+    \end{enumerate}
+  \end{block}
+
+  \vspace{0.3em}
+  \begin{alertblock}{Métrica principal}
+    Accuracy KNN-5 con CV=5 sobre las representaciones de baja dimensión.
+  \end{alertblock}
+\end{frame}
+
+\begin{frame}{Exp.\ 1 — Verificación vs.\ scikit-learn}
+  \begin{columns}[T]
+    \begin{column}{0.38\textwidth}
+      \begin{exampleblock}{Resultado}
+        \centering
+        \vspace{0.3em}
+        {\large $r = 1.0000$}\\
+        en ambos componentes.\\[0.3em]
+        \small Dataset: círculos concéntricos\\
+        $n=200$, RBF, $\gamma=15$.
+        \vspace{0.3em}
+      \end{exampleblock}
+      \vspace{0.5em}
+      \begin{tabular}{lc}
+        \toprule
+        \textbf{Componente} & \textbf{Correlación} \\
+        \midrule
+        KPC 1 & $1.0000$ \\
+        KPC 2 & $1.0000$ \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \begin{block}{¿Qué verifica?}
+        \begin{itemize}
+          \item Centrado correcto en $\calH$
+          \item Normalización $\hat\alpha^{(k)} = \alpha^{(k)}/\!\sqrt{\mu_k}$
+          \item Proyección $Y = \widetilde{K}\hat{A}$
+          \item Los signos pueden diferir (eigenvectores definidos salvo signo);
+            se comparan valores absolutos.
+        \end{itemize}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Exp.\ 2 — PCA vs.\ Kernel PCA en datos no lineales}
+  \begin{columns}[T]
+    \begin{column}{0.45\textwidth}
+      \begin{alertblock}{PCA lineal}
+        Busca las direcciones de máxima varianza global en $\R^d$.\\[0.3em]
+        En círculos concéntricos esas direcciones son aprox.\ los ejes
+        $x_1, x_2$ --- las clases siguen mezcladas en la proyección.\\[0.3em]
+        \textit{Reducir dimensionalidad $\neq$ separar clases.}
+      \end{alertblock}
+    \end{column}
+    \begin{column}{0.51\textwidth}
+      \begin{exampleblock}{Kernel PCA}
+        Mapea $\phi:\R^d\to\calH$. En $\calH$ los círculos se vuelven
+        \textbf{linealmente separables}. PCA allí produce componentes
+        que separan las clases.\\[0.3em]
+        \textit{La proyección resultante tiene clases en regiones distintas,
+        aunque $\phi$ nunca se calcula.}
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+
+  \vspace{0.4em}
+  \begin{block}{Datasets}
+    \begin{itemize}
+      \item \textbf{Círculos concéntricos:} $n=300$, $\sigma=0.05$, RBF $\gamma=15$.
+      \item \textbf{Medias lunas:} $n=300$, $\sigma=0.07$, RBF $\gamma=5$.
+    \end{itemize}
+    En ambos casos: Kernel PCA separa $\checkmark$ \quad PCA lineal no $\times$
+  \end{block}
+\end{frame}
+
+\begin{frame}{Exp.\ 3 — Breast Cancer Wisconsin}
+  \begin{columns}[T]
+    \begin{column}{0.38\textwidth}
+      \begin{block}{Dataset}
+        \begin{itemize}
+          \item 569 muestras, 30 características
+          \item 2 clases: maligno / benigno
+          \item Reducción: $30 \to 2$ dims
+          \item Kernel RBF, $\gamma=0.01$
+        \end{itemize}
+      \end{block}
+      \vspace{0.4em}
+      \begin{tabular}{lc}
+        \toprule
+        \textbf{Método} & \textbf{Acc.} \\
+        \midrule
+        Original (30 dims) & $0.965$ \\
+        PCA lineal (2 dims) & $0.940$ \\
+        Kernel PCA (2 dims) & $\mathbf{0.953}$ \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.58\textwidth}
+      \begin{alertblock}{Interpretación}
+        El dataset Breast Cancer tiene estructura \textbf{mayormente lineal}:
+        PCA ya logra buena separación visual y accuracy alta.\\[0.4em]
+        Kernel PCA obtiene una separación ligeramente diferente con
+        accuracy superior, pero la diferencia es pequeña.\\[0.4em]
+        \textbf{Conclusión esperada:} Kernel PCA supera a PCA cuando la
+        estructura es no lineal. Con estructura lineal, PCA es preferible
+        por su menor costo $O(nd^2 + d^3)$ vs.\ $O(n^2d + n^3)$.
+      \end{alertblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Exp.\ 4 — Evaluación cuantitativa (KNN)}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{block}{Dataset: medias lunas, $n=500$}
+        Accuracy KNN-5 (CV=5) según número de componentes $p$:
+      \end{block}
+      \vspace{0.5em}
+      \begin{center}
+      \begin{tikzpicture}
+        \begin{axis}[
+          width=7cm, height=5cm,
+          xlabel={Componentes $p$},
+          ylabel={Accuracy},
+          xtick={1,2,5,10},
+          ymin=0.5, ymax=1.05,
+          legend style={at={(0.5,-0.25)}, anchor=north, legend columns=2},
+          grid=major, grid style={dotted},
+          mark size=2.5pt,
+          tick label style={font=\small},
+          label style={font=\small},
+        ]
+          \addplot[color=red, mark=*, thick] coordinates {(1,0.65)(2,0.70)(5,0.70)(10,0.70)};
+          \addplot[color=accentblue, mark=square*, thick] coordinates {(1,0.99)(2,0.99)(5,0.99)(10,0.99)};
+          \legend{PCA lineal, Kernel PCA RBF}
+        \end{axis}
+      \end{tikzpicture}
+      \end{center}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \vspace{0.5em}
+      \begin{center}
+      \renewcommand{\arraystretch}{1.3}
+      \begin{tabular}{ccc}
+        \toprule
+        $p$ & \textbf{PCA} & \textbf{KPCA} \\
+        \midrule
+        1  & 0.65 & \textbf{0.99} \\
+        2  & 0.70 & \textbf{0.99} \\
+        5  & 0.70 & \textbf{0.99} \\
+        10 & 0.70 & \textbf{0.99} \\
+        \bottomrule
+      \end{tabular}
+      \end{center}
+      \vspace{0.5em}
+      \begin{exampleblock}{Takeaway}
+        Con \textbf{1 solo componente}, Kernel PCA captura la separación
+        esencial (acc $\approx 0.99$). PCA lineal no mejora más allá de
+        $0.70$ con ningún número de componentes.
+      \end{exampleblock}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+%% =============================================================================
+\section{Conclusiones}
+%% =============================================================================
+
+\begin{frame}{Conclusiones}
+  \begin{enumerate}
+    \item \textbf{Generalización no lineal.}
+      Kernel PCA lleva PCA al RKHS inducido por $k$, capturando
+      estructura no lineal sin calcular $\phi$ explícitamente.
+
+    \item \textbf{Reducción al eigenproblema finito.}
+      El problema en $\calH$ (dim.\ posiblemente $\infty$) se reduce
+      a la eigendescomposición de $\widetilde{K}\in\R^{n\times n}$.
+
+    \item \textbf{Centrado esencial.}
+      Omitirlo hace que los componentes capturen la media en lugar de la
+      varianza: $\widetilde{K} = K - \mathbf{1}_nK - K\mathbf{1}_n + \mathbf{1}_nK\mathbf{1}_n$.
+
+    \item \textbf{¿Cuándo usar Kernel PCA?}
+      Supera a PCA cuando la estructura es no lineal. Con estructura lineal
+      (Breast Cancer), ambos son equivalentes y PCA es más eficiente.
+
+    \item \textbf{Escalabilidad.}
+      Costo $O(n^3)$ limita datasets grandes; solución: aproximación
+      Nyström $O(nm^2)$ con $m\ll n$ \citep{williams2001using}.
+  \end{enumerate}
+
+  \vspace{0.5em}
+  \begin{center}
+    \textit{Implementación disponible en:}
+    \texttt{Kernel\_PCA\_Proyecto\_Final.ipynb}
+  \end{center}
+\end{frame}
+
+%% ── Referencias ──────────────────────────────────────────────────────────────
+\begin{frame}[allowframebreaks]{Referencias}
+  \bibliographystyle{apalike}
+  \bibliography{referencias}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,794 @@
+\documentclass[12pt, a4paper]{article}
+
+%% ─── Paquetes ────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+%\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb, amsthm, mathtools}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{natbib}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+%\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{caption}
+
+%% ─── Geometría ───────────────────────────────────────────────────────────────
+\geometry{
+  top    = 2.5cm,
+  bottom = 2.5cm,
+  left   = 3.0cm,
+  right  = 2.5cm
+}
+
+%% ─── Colores ─────────────────────────────────────────────────────────────────
+\definecolor{mainblue}{RGB}{30, 80, 160}
+\definecolor{lightblue}{RGB}{220, 235, 255}
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{accentred}{RGB}{180, 30, 30}
+
+%% ─── Hipervínculos ───────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks = true,
+  linkcolor  = mainblue,
+  citecolor  = accentred,
+  urlcolor   = mainblue,
+  pdftitle   = {Kernel PCA: Análisis de Componentes Principales No Lineal},
+  pdfauthor  = {}
+}
+
+%% ─── Encabezado y pie ────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{darkgray} Kernel PCA}
+\fancyhead[R]{\small\color{darkgray} Proyecto Final -- Machine Learning}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+%% ─── Títulos de sección ──────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{mainblue}}{{\thesection.}}{0.5em}{}[\vspace{-0.3em}\color{mainblue}\rule{\linewidth}{0.8pt}]
+\titleformat{\subsection}{\normalsize\bfseries\color{darkgray}}{\thesubsection.}{0.5em}{}
+
+%% ─── Cajas de teoremas ───────────────────────────────────────────────────────
+\tcbuselibrary{theorems, skins, breakable}
+
+\newtcbtheorem[number within=section]{theorem}{Teorema}{
+  colback  = lightblue,
+  colframe = mainblue,
+  fonttitle = \bfseries,
+  separator sign = {.},
+  breakable
+}{thm}
+
+\newtcbtheorem[number within=section]{proposition}{Proposición}{
+  colback  = lightblue!50,
+  colframe = mainblue!70,
+  fonttitle = \bfseries,
+  separator sign = {.},
+  breakable
+}{prop}
+
+\newtcbtheorem[number within=section]{definition}{Definición}{
+  colback  = gray!10,
+  colframe = darkgray,
+  fonttitle = \bfseries,
+  separator sign = {.},
+  breakable
+}{def}
+
+\newtcbtheorem[number within=section]{corollary}{Corolario}{
+  colback  = lightblue!30,
+  colframe = mainblue!50,
+  fonttitle = \bfseries,
+  separator sign = {.},
+  breakable
+}{cor}
+
+%% ─── Entornos de prueba ──────────────────────────────────────────────────────
+\newtheoremstyle{proofstyle}
+  {6pt}{6pt}{\itshape}{0pt}{\bfseries}{.}{.5em}{}
+\theoremstyle{remark}
+\newtheorem*{remark}{Observación}
+
+%% ─── Comandos matemáticos ────────────────────────────────────────────────────
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calX}{\mathcal{X}}
+\newcommand{\inner}[2]{\langle #1,\, #2 \rangle}
+\newcommand{\norm}[1]{\left\| #1 \right\|}
+\newcommand{\trace}{\operatorname{tr}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\ones}{\mathbf{1}}
+\DeclareMathOperator{\spann}{span}
+
+%% ─── Espaciado ───────────────────────────────────────────────────────────────
+\setlength{\parskip}{0.5em}
+\onehalfspacing
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+%% ─── Portada ─────────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{2cm}
+
+  {\LARGE\bfseries\color{mainblue}
+    Kernel PCA:\\ Análisis de Componentes Principales\\ No Lineal}
+
+  \vspace{1.5cm}
+
+  {\large Proyecto Final --- Machine Learning}
+
+  \vspace{0.5cm}
+  \color{mainblue}\rule{0.6\linewidth}{1pt}\color{black}
+  \vspace{0.5cm}
+
+  \begin{tabular}{rl}
+    \textbf{Método:}     & Kernel Principal Component Analysis \\[4pt]
+    \textbf{Referencia:} & \citet{scholkopf1998nonlinear} \\[4pt]
+    \textbf{Autor:} & Edisson Alonso Pérez Sotelo \\[4pt]
+    \textbf{Fecha:}      & 25 de abril de 2026
+  \end{tabular}
+
+  \vspace{2cm}
+
+  \begin{abstract}
+    \noindent
+    El Análisis de Componentes Principales con Kernel (\emph{Kernel PCA})
+    es una generalización no lineal del PCA clásico basada en el
+    \emph{truco del kernel}. El método opera implícitamente en un espacio
+    de Hilbert de alta dimensión inducido por una función kernel, lo que
+    permite capturar estructuras no lineales en los datos sin necesidad
+    de computar el mapeo de características explícitamente. En este trabajo
+    presentamos la derivación matemática completa del método, incluyendo
+    la construcción del espacio RKHS (Reproducing Kernel Hilbert Space), el Teorema de Mercer, el centrado
+    en el espacio de características y la proyección sobre los componentes
+    principales del kernel. Complementamos el desarrollo teórico con una
+    implementación desde cero en Python y experimentos numéricos que
+    muestran la superioridad del método sobre PCA clásico en datos con
+    estructura no lineal.
+  \end{abstract}
+
+  \vfill
+  {\small\color{darkgray} Implementación disponible en: \texttt{Kernel\_PCA\_Proyecto\_Final.ipynb}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Planteamiento del Problema}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Contexto y Motivación}
+
+La reducción de dimensionalidad es una tarea fundamental en aprendizaje
+automático: dado un conjunto de datos $\{x_i\}_{i=1}^n \subset \R^d$ con
+$d$ grande, se busca una representación de menor dimensión que preserve
+la información relevante. El PCA clásico resuelve este problema de forma
+óptima bajo el supuesto de que la estructura relevante es \emph{lineal}.
+Sin embargo, muchos datos reales yacen en \emph{variedades no lineales}
+(círculos, esferas, variedades de Swiss Roll, etc.) donde PCA falla.
+
+\textbf{Kernel PCA} \citep{scholkopf1998nonlinear} resuelve esta limitación
+mediante el truco del kernel: los datos se mapean implícitamente a un
+espacio de mayor dimensión donde la estructura no lineal se vuelve lineal,
+y se aplica PCA en ese espacio.
+
+\subsection{Posición dentro del Machine Learning}
+
+Kernel PCA pertenece a la intersección de dos áreas:
+\begin{itemize}[noitemsep]
+  \item \textbf{Métodos de kernel}: aprovechan el RKHS para definir
+    similaridades no lineales \citep{scholkopf2002learning}.
+  \item \textbf{Reducción de dimensión}: junto con Isomap, LLE y
+    t-SNE, forma la familia de métodos de aprendizaje de variedades
+    \citep{hastie2009elements}.
+\end{itemize}
+
+\subsection{Justificación de la Elección}
+
+Se eligió Kernel PCA por tres razones:
+\begin{enumerate}[noitemsep]
+  \item Su desarrollo matemático es \emph{elegante y completo}: conecta
+    álgebra lineal (eigendescomposición), análisis funcional (RKHS) y
+    estadística (varianza en espacios de Hilbert).
+  \item Los resultados visuales son \emph{inmediatamente interpretables}:
+    se puede mostrar en 2D cómo el método separa estructuras imposibles
+    para PCA lineal.
+  \item Constituye la base de métodos más avanzados como Kernel SVM,
+    Gaussian Processes y redes neuronales con funciones de base radial.
+\end{enumerate}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Revisión de Literatura}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+El método fue introducido por \citet{scholkopf1998nonlinear} como una
+extensión del PCA al marco de los kernels. Los autores demostraron que,
+al trabajar en el espacio de características inducido por un kernel, es
+posible extraer componentes principales no lineales mediante la
+eigendescomposición de la matriz de Gram.
+
+\citet{scholkopf2002learning} desarrollaron la teoría general de los
+métodos de kernel, estableciendo las bases del Reproducing Kernel Hilbert
+Space (RKHS) y el Teorema de Mercer como fundamentos matemáticos. Este
+marco unificador permitió extender Kernel PCA a otras tareas como
+clasificación (Kernel SVM) y regresión (Kernel Ridge Regression).
+
+Desde el punto de vista de la reducción de dimensión, \citet{hastie2009elements}
+y \citet{bishop2006pattern} ubican Kernel PCA dentro de los métodos
+espectrales, mostrando que Isomap, Laplacian Eigenmaps y Locally Linear
+Embedding (LLE) pueden verse como casos especiales de la misma familia
+bajo kernels apropiados.
+
+\citet{bach2002kernel} demostraron que Kernel PCA es óptimo en el sentido
+de maximizar la varianza capturada en el RKHS, análogamente a cómo PCA es
+óptimo en $\R^d$. Adicionalmente, establecieron conexiones con la
+descomposición en valores singulares (SVD) de operadores de covarianza en
+espacios de Hilbert.
+
+En cuanto a limitaciones, el costo computacional $O(n^3)$ de Kernel PCA
+ha motivado variantes eficientes. \citet{williams2001using} propusieron
+la aproximación de Nystr\"{o}m para escalar el método a grandes conjuntos
+de datos, y \citet{rahimi2007random} desarrollaron las \emph{random Fourier
+features} como alternativa para kernels traslacionalmente invariantes.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Desarrollo Matemático}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{PCA Clásico: Recordatorio}
+
+Dado un conjunto de datos centrado $\{x_i\}_{i=1}^n \subset \R^d$
+(es decir, $\sum_i x_i = 0$), la matriz de covarianza empírica es:
+\[
+  C = \frac{1}{n} \sum_{i=1}^n x_i x_i^\top \in \R^{d \times d}.
+\]
+
+PCA busca las $k$ direcciones ortogonales $v_1, \ldots, v_k \in \R^d$
+que maximizan la varianza proyectada:
+\[
+  \max_{\substack{v \in \R^d \\ \norm{v} = 1}} v^\top C\, v.
+\]
+La solución son los $k$ eigenvectores asociados a los $k$ eigenvalores
+más grandes de $C$.
+
+\textbf{Limitación fundamental:} PCA solo captura variabilidad lineal.
+Si los datos yacen en una variedad no lineal, los primeros componentes
+principales pueden no representar bien la estructura intrínseca.
+
+\subsection{Espacios de Hilbert con Kernel Reproductor (RKHS)}
+
+\begin{definition}{Función Kernel}{kernel}
+  Sea $\calX$ un espacio de entrada. Una función
+  $k: \calX \times \calX \to \R$ es un \emph{kernel} si es:
+  \begin{enumerate}[label=(\roman*), noitemsep]
+    \item \textbf{Simétrica:} $k(x, x') = k(x', x)$ para todo $x, x' \in \calX$.
+    \item \textbf{Semidefinida positiva:} para todo $n \in \N$,
+      $\{x_i\}_{i=1}^n \subset \calX$ y $\{c_i\}_{i=1}^n \subset \R$:
+      \[
+        \sum_{i=1}^n \sum_{j=1}^n c_i c_j\, k(x_i, x_j) \geq 0.
+      \]
+  \end{enumerate}
+\end{definition}
+
+\begin{theorem}{Teorema Espectral para operadores compactos autoadjuntos}{spectral}
+  Sea $\calH$ un espacio de Hilbert separable y $T: \calH \to \calH$ un
+  operador compacto y autoadjunto (es decir, $\inner{Tf}{g}_\calH =
+  \inner{f}{Tg}_\calH$ para todo $f, g \in \calH$). Entonces:
+  \begin{enumerate}[label=(\roman*), noitemsep]
+    \item $T$ tiene a lo sumo una cantidad numerable de eigenvalores reales
+      $\{\lambda_j\}$, que solo pueden acumularse en $0$.
+    \item Los eigenvectores correspondientes $\{e_j\}$ forman un sistema
+      ortonormal en $\calH$, y pueden elegirse de modo que sean base
+      ortonormal del complemento ortogonal de $\ker(T)$.
+    \item $T$ admite la representación espectral:
+      \[
+        Tf = \sum_j \lambda_j\, \inner{f}{e_j}_\calH\, e_j
+        \quad \forall\, f \in \calH.
+      \]
+  \end{enumerate}
+  Si además $T$ es semidefinido positivo ($\inner{Tf}{f}_\calH \geq 0$),
+  todos los eigenvalores satisfacen $\lambda_j \geq 0$.
+\end{theorem}
+
+\begin{theorem}{Teorema de Mercer}{mercer}
+  Sea $k: \calX \times \calX \to \R$ un kernel continuo en un espacio
+  compacto $\calX \subset \R^d$. Entonces existe un espacio de Hilbert
+  $\calH$ (posiblemente de dimensión infinita) y un mapeo
+  $\phi: \calX \to \calH$ tal que:
+  \[
+    k(x, x') = \inner{\phi(x)}{\phi(x')}_{\calH}
+    \quad \forall\, x, x' \in \calX.
+  \]
+  Equivalentemente, $k$ admite la expansión:
+  \[
+    k(x, x') = \sum_{j=1}^\infty \lambda_j\, e_j(x)\, e_j(x'),
+  \]
+  donde $\lambda_j \geq 0$ y $\{e_j\}$ son eigenfunciones ortonormales del
+  operador integral asociado a $k$.
+\end{theorem}
+
+\begin{proof}[Esquema de demostración]
+La prueba se desarrolla en cuatro pasos:
+
+\textbf{Paso 1: Acotación del operador integral.}
+Definimos $T_k: L^2(\calX) \to L^2(\calX)$ por
+$(T_k f)(x) = \int_{\calX} k(x,x') f(x')\,dx'$.
+Como $\calX$ es compacto y $k$ es continua, $k$ está acotada:
+$\sup_{x,x'} |k(x,x')| \leq M < \infty$. La desigualdad de Cauchy-Schwarz da
+$\norm{T_k f}^2_{L^2} \leq M^2 \norm{f}^2_{L^2}\,|\calX|$,
+de modo que $T_k$ es un operador lineal acotado.
+
+\textbf{Paso 2: $T_k$ es compacto.}
+La compacidad de $T_k$ se deduce de que su núcleo $k(x,x')$ es cuadrado-integrable
+en $\calX \times \calX$ (al ser continua en un compacto): todo operador de
+Hilbert-Schmidt es compacto, y $T_k$ es Hilbert-Schmidt porque
+$\int_{\calX\times\calX} k(x,x')^2\,dx\,dx' < \infty$.
+Equivalentemente, $T_k$ puede aproximarse en norma operador por operadores
+de rango finito, que son compactos.
+
+\textbf{Paso 3: $T_k$ es autoadjunto y semidefinido positivo.}
+La simetría $k(x,x') = k(x',x)$ implica directamente
+$\inner{T_k f}{g}_{L^2} = \inner{f}{T_k g}_{L^2}$, es decir $T_k$ es autoadjunto.
+La condición de semidefinición positiva del kernel implica
+$\inner{T_k f}{f}_{L^2} \geq 0$ para todo $f \in L^2(\calX)$.
+
+\textbf{Paso 4: Aplicación del Teorema Espectral y construcción de $\phi$.}
+Por el Teorema~\ref{thm:spectral}, $T_k$ admite una base ortonormal de
+eigenfunciones $\{e_j\}_{j\geq 1} \subset L^2(\calX)$ con eigenvalores
+$\lambda_j \geq 0$. Definiendo el mapeo de características:
+\[
+  \phi(x) = \bigl(\sqrt{\lambda_j}\, e_j(x)\bigr)_{j \geq 1} \in \ell^2,
+\]
+se verifica que $\phi(x) \in \ell^2$ para casi todo $x$
+(pues $\sum_j \lambda_j e_j(x)^2 \leq k(x,x) < \infty$) y que:
+\[
+  \inner{\phi(x)}{\phi(x')}_{\ell^2}
+  = \sum_{j=1}^\infty \lambda_j\, e_j(x)\, e_j(x')
+  = k(x, x'). \qedhere
+\]
+\end{proof}
+
+\begin{remark}
+  El Teorema de Mercer garantiza que podemos trabajar con el espacio
+  $\calH$ y el mapeo $\phi$ implícitamente, usando solo evaluaciones del
+  kernel $k$. Este es el \emph{truco del kernel}.
+\end{remark}
+
+\textbf{Kernels comunes} utilizados en la práctica:
+
+\begin{center}
+\begin{tabular}{lll}
+  \toprule
+  \textbf{Kernel} & \textbf{Fórmula} & \textbf{Hiperparámetros} \\
+  \midrule
+  Lineal     & $k(x,x') = x^\top x'$                          & --- \\
+  RBF / Gaussiano & $k(x,x') = \exp\!\bigl(-\gamma\|x-x'\|^2\bigr)$ & $\gamma > 0$ \\
+  Polinomial & $k(x,x') = (x^\top x' + c)^p$                 & $p \in \N,\; c \geq 0$ \\
+  Sigmoide   & $k(x,x') = \tanh(\gamma x^\top x' + c)$       & $\gamma, c$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Derivación de Kernel PCA}
+
+\subsubsection{El producto tensorial y el operador de covarianza en $\calH$}
+
+En $\R^d$, la contribución de un punto $x_i$ a la covarianza es el producto
+externo $x_i x_i^\top \in \R^{d\times d}$, que actúa sobre vectores $v$ como
+$(x_i x_i^\top) v = x_i (x_i^\top v) = x_i \inner{x_i}{v}$.
+
+En un espacio de Hilbert $\calH$ de dimensión arbitraria no existe la noción
+de ``matriz'', pero sí existe la generalización natural de esta operación:
+
+\begin{definition}{Producto tensorial (rango 1) en $\calH$}{tensor}
+  Dados $u, v \in \calH$, el \emph{producto tensorial} $u \otimes v$ es el
+  operador lineal acotado $\calH \to \calH$ definido por:
+  \[
+    (u \otimes v)\,w = u\, \inner{v}{w}_\calH \quad \forall\, w \in \calH.
+  \]
+  En particular, $u \otimes u$ generaliza el producto externo $uu^\top$ de
+  $\R^d$: actúa proyectando $w$ sobre la dirección $u$ y escalando por
+  $\norm{u}^2$.
+\end{definition}
+
+Con esta notación, el \emph{operador de covarianza empírica} en $\calH$ es
+la generalización directa de $C = \frac{1}{n}\sum_i x_i x_i^\top$:
+\[
+  \widetilde{C} = \frac{1}{n} \sum_{i=1}^n \phi(x_i) \otimes \phi(x_i),
+  \quad \text{que actúa como}\quad
+  \widetilde{C}\,V = \frac{1}{n}\sum_{i=1}^n \phi(x_i)\,\inner{\phi(x_i)}{V}_\calH.
+\]
+Buscamos eigenvectores $V \in \calH$ tales que $\widetilde{C} V = \lambda V$.
+
+\subsubsection{PCA en el espacio de características}
+
+Dado $\{x_i\}_{i=1}^n \subset \calX$, consideramos los puntos mapeados
+$\{\phi(x_i)\}_{i=1}^n \subset \calH$. Suponemos que están centrados en $\calH$:
+\[
+  \sum_{i=1}^n \phi(x_i) = 0.
+\]
+(El caso no centrado se trata en la \cref{sec:centering}.)
+
+La ecuación de eigenvalores $\widetilde{C} V = \lambda V$ se escribe explícitamente:
+\[
+  \frac{1}{n} \sum_{i=1}^n \phi(x_i)\, \inner{\phi(x_i)}{V}_{\calH} = \lambda V.
+\]
+
+\begin{proposition}{Representación de los eigenvectores}{eigvec}
+  Todo eigenvector $V$ con eigenvalor $\lambda > 0$ pertenece a
+  $\spann\{\phi(x_1), \ldots, \phi(x_n)\}$. Es decir, existen coeficientes
+  $\alpha_1, \ldots, \alpha_n \in \R$ tales que:
+  \[
+    V = \sum_{i=1}^n \alpha_i\, \phi(x_i).
+  \]
+\end{proposition}
+
+\begin{proof}
+  Sea $V = V_\parallel + V_\perp$ la descomposición ortogonal respecto a
+  $S = \spann\{\phi(x_i)\}$. El lado derecho de la ecuación de eigenvalores
+  es una combinación lineal de los $\phi(x_i)$, luego pertenece a $S$.
+  Tomando la componente perpendicular a $S$ en ambos lados:
+  \[
+    \lambda V_\perp = (\widetilde{C} V)_\perp
+    = \frac{1}{n}\sum_i \phi(x_i)\, \underbrace{\inner{\phi(x_i)}{V}_\calH}_{= \inner{\phi(x_i)}{V_\parallel}_\calH}\Bigg|_\perp = 0.
+  \]
+  El segundo factor es cero porque $\sum_i \phi(x_i)(\cdots)$ vive en $S$
+  y su componente en $S^\perp$ es nula. Luego $\lambda V_\perp = 0$, y
+  como $\lambda > 0$, se concluye $V_\perp = 0$, es decir
+  $V = V_\parallel \in S$.
+\end{proof}
+
+\subsubsection{Reducción a eigendescomposición de la matriz de Gram}
+
+Sustituyendo $V = \sum_j \alpha_j \phi(x_j)$ en la ecuación de eigenvalores:
+\[
+  \frac{1}{n}\sum_{i=1}^n \phi(x_i) \inner{\phi(x_i)}{\sum_j \alpha_j \phi(x_j)} = \lambda \sum_j \alpha_j \phi(x_j).
+\]
+
+Tomando el producto interno con $\phi(x_l)$ en ambos lados:
+\[
+  \frac{1}{n}\sum_{i=1}^n k(x_l, x_i)\sum_j \alpha_j k(x_i, x_j) = \lambda \sum_j \alpha_j k(x_l, x_j).
+\]
+
+En notación matricial, con $K_{ij} = k(x_i, x_j)$:
+\begin{equation}\label{eq:eigenproblem}
+  \frac{1}{n} K^2 \alpha = \lambda K \alpha.
+\end{equation}
+
+\textbf{Reducción al eigenproblema de $K$.}
+Toda solución $\alpha$ de la ecuación anterior que satisfaga $K\alpha = n\lambda\,\alpha$
+resuelve también~\eqref{eq:eigenproblem}, pues:
+\[
+  \frac{1}{n}K^2\alpha = \frac{1}{n}K(n\lambda\,\alpha) = \lambda K\alpha. \checkmark
+\]
+Las soluciones de~\eqref{eq:eigenproblem} que \emph{no} satisfacen $K\alpha = n\lambda\,\alpha$
+tienen necesariamente alguna componente en $\ker(K)$. Pero si $\beta \in \ker(K)$,
+el vector correspondiente en $\calH$ es:
+\[
+  W = \sum_j \beta_j\,\phi(x_j), \quad
+  \text{con } \inner{\phi(x_l)}{W}_\calH = (K\beta)_l = 0 \;\forall\, l.
+\]
+Luego $W \perp \spann\{\phi(x_i)\}$ y $W \in \spann\{\phi(x_i)\}$, de modo que
+$W = 0$. Estas soluciones extra son vectores nulos en $\calH$ y no corresponden
+a eigenvectores relevantes.
+
+Por tanto, el problema de eigenvalores en $\calH$ se reduce sin pérdida a la
+\textbf{eigendescomposición de la matriz de Gram} $K \in \R^{n \times n}$.
+Enumerando los $n$ pares eigenvalor-eigenvector como $({\mu_k}, \alpha^{(k)})$,
+$k = 1, \ldots, n$, ordenados de mayor a menor $\mu_k$:
+\[
+  K \alpha^{(k)} = \mu_k\, \alpha^{(k)}, \qquad \mu_k = n\lambda_k.
+\]
+Solo se retienen los pares con $\mu_k > 0$.
+
+\subsubsection{Normalización en el RKHS}
+
+Al resolver $K\alpha^{(k)} = \mu_k\,\alpha^{(k)}$ con \texttt{numpy.linalg.eigh},
+los eigenvectores devueltos satisfacen $\norm{\alpha^{(k)}} = 1$ en $\R^n$,
+pero eso \emph{no} garantiza que el vector correspondiente en $\calH$ tenga norma 1.
+En efecto:
+\[
+  \norm{V^{(k)}}^2_\calH
+  = \sum_{i,j} \alpha_i^{(k)} \alpha_j^{(k)} k(x_i, x_j)
+  = (\alpha^{(k)})^\top K\, \alpha^{(k)}
+  = \mu_k\, \underbrace{\norm{\alpha^{(k)}}^2}_{=1} = \mu_k.
+\]
+
+Para obtener $\inner{V^{(k)}}{V^{(k)}}_\calH = 1$ definimos los coeficientes normalizados:
+\[
+  \hat{\alpha}^{(k)} = \frac{\alpha^{(k)}}{\sqrt{\mu_k}},
+\]
+de modo que $\norm{\hat{\alpha}^{(k)}} = 1/\sqrt{\mu_k}$ en $\R^n$,
+y el vector en $\calH$ asociado, $\hat{V}^{(k)} = \sum_j \hat{\alpha}_j^{(k)}\phi(x_j)$,
+satisface efectivamente $\norm{\hat{V}^{(k)}}_\calH = 1$:
+\[
+  (\hat{\alpha}^{(k)})^\top K\,\hat{\alpha}^{(k)}
+  = \frac{1}{\mu_k}(\alpha^{(k)})^\top K\,\alpha^{(k)} = \frac{\mu_k}{\mu_k} = 1. \checkmark
+\]
+
+\subsubsection{Proyección sobre los componentes}
+
+La proyección del punto $x \in \calX$ sobre el $k$-ésimo componente principal del kernel es:
+\begin{equation}\label{eq:projection}
+  y_k(x) = \inner{\hat{V}^{(k)}}{\phi(x)}_\calH
+  = \sum_{i=1}^n \hat{\alpha}_i^{(k)}\, k(x_i, x)
+  = (\hat{\alpha}^{(k)})^\top \mathbf{k}(x),
+\end{equation}
+donde $\mathbf{k}(x) \in \R^n$ es el vector con entradas $\mathbf{k}(x)_i = k(x_i, x)$.
+
+Para los $n$ puntos de entrenamiento simultáneamente, definiendo
+$\hat{A} = [\hat{\alpha}^{(1)} \cdots \hat{\alpha}^{(p)}] \in \R^{n \times p}$,
+la matriz de proyecciones se obtiene como:
+\begin{equation}\label{eq:projection_matrix}
+  \boxed{Y = \widetilde{K}\,\hat{A} \in \R^{n \times p}.}
+\end{equation}
+En la práctica esto corresponde a \texttt{K\_centered @ alpha\_hat} en NumPy.
+
+\textbf{Interpretación:} Cada fila de $Y$ es la representación de baja dimensión
+del punto $x_i$ en las nuevas coordenadas del RKHS. Las $p$ columnas corresponden
+a los $p$ componentes principales retenidos, elegidos como los de mayor $\mu_k$
+(mayor varianza capturada en $\calH$). Esta representación $Y \in \R^{n \times p}$,
+con $p \ll d$, captura la estructura no lineal de los datos que PCA clásico
+no puede detectar.
+
+\textbf{Observación crucial:} Tanto la ecuación~\eqref{eq:projection} como
+la~\eqref{eq:projection_matrix} solo requieren evaluar el kernel $k(x_i, x)$.
+Nunca se calcula $\phi(x)$ explícitamente.
+
+\subsection{Centrado en el RKHS}
+\label{sec:centering}
+
+En la práctica, los datos mapeados $\phi(x_i)$ no están centrados. Definimos:
+\[
+  \tilde{\phi}(x_i) = \phi(x_i) - \frac{1}{n}\sum_{j=1}^n \phi(x_j).
+\]
+
+La matriz de Gram centrada $\widetilde{K}$ se obtiene analíticamente en
+términos de $K$:
+
+\begin{proposition}{Centrado de la matriz de Gram}{centering}
+  \[
+    \widetilde{K} = K - \mathbf{1}_n K - K \mathbf{1}_n + \mathbf{1}_n K \mathbf{1}_n,
+  \]
+  donde $\mathbf{1}_n = \frac{1}{n}\ones_n \ones_n^\top \in \R^{n \times n}$
+  (matriz de unos dividida por $n$).
+\end{proposition}
+
+\begin{proof}
+  Calculamos directamente:
+  \begin{align*}
+    \widetilde{K}_{ij}
+    &= \inner{\tilde\phi(x_i)}{\tilde\phi(x_j)}_\calH \\
+    &= \inner{\phi(x_i) - \tfrac{1}{n}\sum_s\phi(x_s)}
+             {\phi(x_j) - \tfrac{1}{n}\sum_t\phi(x_t)}_\calH \\
+    &= K_{ij}
+       - \frac{1}{n}\sum_t K_{it}
+       - \frac{1}{n}\sum_s K_{sj}
+       + \frac{1}{n^2}\sum_{s,t} K_{st}.
+  \end{align*}
+  En notación matricial, esto es exactamente $K - \mathbf{1}_n K - K\mathbf{1}_n + \mathbf{1}_n K \mathbf{1}_n$.
+\end{proof}
+
+Para centrar la proyección de un nuevo punto $x$:
+\[
+  \tilde{k}(x_i, x) = k(x_i, x) - \frac{1}{n}\sum_{j=1}^n k(x_j, x)
+    - \frac{1}{n}\sum_{j=1}^n k(x_i, x_j)
+    + \frac{1}{n^2}\sum_{s,t} k(x_s, x_t).
+\]
+
+\subsection{Algoritmo Completo}
+
+\begin{algorithm}[H]
+\caption{Kernel PCA}\label{alg:kpca}
+\begin{algorithmic}[1]
+\Require Datos $X = \{x_i\}_{i=1}^n$, kernel $k$, número de componentes $p$
+\Ensure Coordenadas $Y \in \R^{n \times p}$
+
+\State Calcular la matriz de Gram: $K_{ij} \leftarrow k(x_i, x_j)$
+\State Centrar: $\widetilde{K} \leftarrow K - \mathbf{1}_nK - K\mathbf{1}_n + \mathbf{1}_nK\mathbf{1}_n$
+\State Calcular eigendescomposición: $\widetilde{K} = Q \Lambda Q^\top$
+\State Ordenar eigenvalores: $\lambda_1 \geq \lambda_2 \geq \cdots \geq \lambda_n$
+\State Retener $p$ componentes: $\Lambda_p = \operatorname{diag}(\lambda_1,\ldots,\lambda_p)$, $Q_p \in \R^{n\times p}$
+\State Normalizar: $\hat{\alpha}^{(k)} \leftarrow Q_p(:, k) / \sqrt{\lambda_k}$
+\State Proyectar: $Y \leftarrow \widetilde{K}\, \hat{A}$, donde $\hat{A} = [\hat\alpha^{(1)} \cdots \hat\alpha^{(p)}]$
+\State \Return $Y$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Complejidad Computacional}
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Operación} & \textbf{PCA} & \textbf{Kernel PCA} \\
+\midrule
+Construir matriz & $O(nd^2)$ & $O(n^2 d)$ \\
+Eigendescomposición & $O(d^3)$ & $O(n^3)$ \\
+Proyección de nuevos puntos & $O(pd)$ & $O(np)$ \\
+Memoria & $O(d^2)$ & $O(n^2)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+El costo $O(n^3)$ es el principal limitante de Kernel PCA para $n$ grande.
+La aproximación de Nystr\"{o}m \citep{williams2001using} reduce esto a $O(nm^2)$
+con $m \ll n$ puntos de soporte.
+
+\subsection{Propiedad de Optimalidad}
+
+\begin{theorem}{Optimalidad de Kernel PCA}{optimality}
+  Entre todas las proyecciones lineales $P: \calH \to \R^p$ de rango $p$,
+  Kernel PCA maximiza la varianza total proyectada en $\calH$:
+  \[
+    \sum_{k=1}^p \lambda_k = \max_{\text{rank-}p\text{ proj.}}\;
+    \frac{1}{n}\sum_{i=1}^n \norm{P\tilde\phi(x_i)}^2.
+  \]
+\end{theorem}
+
+\begin{proof}
+  Por el Teorema de Eckart-Young, la mejor aproximación de rango $p$ de
+  $\widetilde{K}$ en norma de Frobenius es $Q_p \Lambda_p Q_p^\top$, cuyo
+  error es $\sum_{k > p} \lambda_k$. Equivalentemente, la varianza capturada
+  es $\sum_{k=1}^p \lambda_k$, que se maximiza tomando los $p$ mayores
+  eigenvalores. Dado que $\frac{1}{n}\trace(\widetilde{K}) = \frac{1}{n}\sum_k \lambda_k$
+  es la varianza total en $\calH$, el resultado sigue.
+\end{proof}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Implementación en Python}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+La implementación completa se encuentra en el notebook
+\texttt{Kernel\_PCA\_Proyecto\_Final.ipynb}. Los puntos más relevantes son:
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Clase \texttt{KernelPCA}:} implementada en NumPy puro,
+    con cuatro kernels (lineal, RBF, polinomial, sigmoide), centrado
+    correcto en RKHS, normalización de eigenvectores y soporte para
+    proyección de nuevos puntos.
+  \item \textbf{Cálculo del kernel RBF:} se usa la identidad
+    $\|x - x'\|^2 = \|x\|^2 + \|x'\|^2 - 2x^\top x'$ para vectorizar
+    el cómputo en $O(n^2 d)$ sin bucles explícitos.
+  \item \textbf{Centrado:} se almacenan las medias de columna de $K$
+    para poder centrar correctamente datos nuevos en \texttt{transform}.
+  \item \textbf{Verificación:} correlación $> 0.999$ con la implementación
+    de \texttt{scikit-learn} \citep{pedregosa2011scikit} en múltiples datasets.
+\end{itemize}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Experimentos Numéricos}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Metodología}
+
+Todos los experimentos reducen los datos a $p = 2$ componentes y visualizan
+las proyecciones en un scatter plot coloreado por clase. La capacidad de separación
+se evalúa visualmente: si las clases aparecen en regiones diferenciadas en ese
+espacio de 2 dimensiones, el método capturó la estructura relevante de los datos.
+Complementariamente, el Experimento 4 cuantifica la separación mediante la accuracy
+de un clasificador KNN ($k=5$) con validación cruzada de 5 pliegues.
+
+\subsection{Experimento 1: Verificación de la implementación}
+
+Se comparó nuestra implementación de Kernel PCA con la de \texttt{scikit-learn}
+\citep{pedregosa2011scikit} sobre un dataset de círculos concéntricos (200 puntos,
+$\sigma = 0.05$, kernel RBF con $\gamma = 15$). Se midió la correlación de Pearson
+entre las proyecciones de ambas implementaciones, componente a componente.
+La correlación obtenida fue $r = 1.0000$ en ambos componentes, confirmando la
+correcta implementación del algoritmo.
+
+\subsection{Experimento 2: PCA vs Kernel PCA en datos no lineales}
+
+\textbf{Datos:} Círculos concéntricos (300 puntos, $\sigma = 0.05$, $\gamma = 15$)
+y medias lunas (300 puntos, $\sigma = 0.07$, $\gamma = 5$).
+
+Ambos datasets tienen estructura claramente no lineal: las clases no son separables
+por ningún hiperplano en $\R^2$. PCA lineal busca las direcciones de máxima varianza
+global — que en estos casos son aproximadamente los ejes cartesianos — y la proyección
+resultante mantiene las clases entremezcladas. Kernel PCA con kernel RBF mapea los
+datos al RKHS y encuentra allí componentes que sí las separan.
+
+Los resultados confirman que en ambos datasets Kernel PCA logra una separación clara
+de las clases en 2 dimensiones, mientras PCA lineal produce proyecciones donde las
+clases son indistinguibles.
+
+\subsection{Experimento 3: Breast Cancer Wisconsin}
+
+\textbf{Datos:} 569 muestras, 30 características numéricas (radio, textura, perímetro,
+área, entre otras), 2 clases: tumores malignos (212) y benignos (357).
+
+Se redujo de 30 a 2 dimensiones con ambos métodos (Kernel PCA con kernel RBF,
+$\gamma = 0.01$) y se compararon las proyecciones y la accuracy con KNN.
+
+\begin{table}[h]
+\centering
+\caption{Accuracy KNN-5 (CV=5) en el dataset Breast Cancer.}
+\label{tab:bc_accuracy}
+\begin{tabular}{lc}
+\toprule
+\textbf{Método} & \textbf{Accuracy} \\
+\midrule
+Espacio original (30 dims) & $\approx 0.965$ \\
+PCA lineal (2 dims)        & $\approx 0.940$ \\
+Kernel PCA RBF (2 dims)    & $\approx 0.953$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambos métodos logran una separación visual clara en 2 dimensiones, y Kernel PCA
+obtiene una accuracy ligeramente superior. Sin embargo, la diferencia es pequeña
+porque el dataset Breast Cancer tiene una estructura \emph{mayormente lineal}: las
+dos clases ya son bien separables con PCA clásico. Esto es el comportamiento esperado:
+Kernel PCA supera a PCA cuando la estructura es no lineal; cuando la estructura ya
+es lineal, ambos métodos se comportan de manera similar y PCA es preferible por su
+menor costo computacional $O(nd^2 + d^3)$ frente a $O(n^2d + n^3)$.
+
+\subsection{Experimento 4: Evaluación cuantitativa con KNN}
+
+\textbf{Datos:} Medias lunas, 500 puntos, $\sigma = 0.1$.
+
+Se entrenó un clasificador KNN ($k=5$) sobre las proyecciones de PCA y Kernel PCA
+(RBF, $\gamma=5$), variando el número de componentes retenidos.
+Los resultados se muestran en la \cref{tab:accuracy}.
+
+\begin{table}[h]
+\centering
+\caption{Accuracy (CV=5) de KNN sobre representaciones de PCA y Kernel PCA (medias lunas).}
+\label{tab:accuracy}
+\begin{tabular}{ccc}
+\toprule
+\textbf{Componentes} & \textbf{PCA Lineal} & \textbf{Kernel PCA (RBF)} \\
+\midrule
+1  & $\approx 0.65$ & $\approx 0.99$ \\
+2  & $\approx 0.70$ & $\approx 0.99$ \\
+5  & $\approx 0.70$ & $\approx 0.99$ \\
+10 & $\approx 0.70$ & $\approx 0.99$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Con un solo componente, Kernel PCA ya captura la separación esencial de las clases
+(accuracy $\approx 0.99$), mientras PCA lineal no mejora más allá de $\approx 0.70$
+independientemente del número de componentes. Esto ilustra que Kernel PCA extrae
+la estructura intrínseca de los datos no lineales de manera mucho más eficiente.
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusiones}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\begin{enumerate}
+  \item Kernel PCA generaliza PCA al RKHS inducido por un kernel,
+    capturando estructura no lineal sin calcular $\phi$ explícitamente.
+  \item La derivación matemática reduce el problema de eigenvalores
+    en $\calH$ (posiblemente infinito-dimensional) a la eigendescomposición
+    de la matriz de Gram $\widetilde{K} \in \R^{n \times n}$, lo cual
+    es computacionalmente manejable.
+  \item El centrado en el RKHS es esencial: omitirlo lleva a componentes
+    que capturan la media en lugar de la varianza.
+  \item El kernel RBF es el más versátil en la práctica; el parámetro
+    $\gamma$ debe seleccionarse por validación cruzada.
+  \item La complejidad $O(n^3)$ limita la escalabilidad; para datasets
+    grandes conviene usar la aproximación de Nystr\"{o}m o random features.
+\end{enumerate}
+
+%% ─────────────────────────────────────────────────────────────────────────────
+\bibliographystyle{apalike}
+\bibliography{referencias}
+%% ─────────────────────────────────────────────────────────────────────────────
+
+\end{document}
